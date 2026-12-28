@@ -9,6 +9,7 @@ import time
 import updater
 import math
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 def handle_updates():
     latest_version = updater.check_for_updates()
@@ -33,9 +34,9 @@ def load_game_data(filename):
         sys.exit(1)
 
 
-QUEST_DEFINITIONS = load_game_data(os.path.join('defins', 'quests.json'))
-ITEM_DEFINITIONS = load_game_data(os.path.join('defins', 'items.json'))
-ENEMY_DEFINITIONS = load_game_data(os.path.join('defins', 'enemies.json'))
+QUEST_DEFINITIONS = load_game_data(os.path.join(BASE_DIR, 'defins', 'quests.json'))
+ITEM_DEFINITIONS = load_game_data(os.path.join(BASE_DIR, 'defins', 'items.json'))
+ENEMY_DEFINITIONS = load_game_data(os.path.join(BASE_DIR, 'defins', 'enemies.json'))
 
 EDIBLE_ITEMS = [item_name for item_name, props in ITEM_DEFINITIONS.items() if props.get('edible')]
 ALL_POSSIBLE_ITEMS = list(ITEM_DEFINITIONS.keys())
@@ -760,7 +761,7 @@ def save_game(player):
                                   wait_for_key=True)
         return
 
-    full_filename = f"save_{filename_input}.json"
+    full_filename = os.path.join(BASE_DIR, f"save_{filename_input}.json")
     try:
         save_data = {
             "player_data": player.to_dict(),
@@ -776,7 +777,7 @@ def save_game(player):
 
 
 def load_game():
-    files = [f for f in os.listdir() if f.startswith("save_") and f.endswith(".json")]
+    files = [f for f in os.listdir(BASE_DIR) if f.startswith("save_") and f.endswith(".json")]
     if not files:
         interface.display_message("No saved games found.", interface.Colors.BRIGHT_YELLOW, wait_for_key=True)
         return None
@@ -785,8 +786,9 @@ def load_game():
     choice = interface.select_from_list("Load Game", filenames_clean, "Select a save file to load")
 
     if choice:
+        save_path = os.path.join(BASE_DIR, f"save_{choice}.json")
         try:
-            with open(f"save_{choice}.json", "r") as f:
+            with open(save_path, "r") as f:
                 data = json.load(f)
 
             if "player_data" in data:

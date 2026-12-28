@@ -102,7 +102,9 @@ def download_and_apply_update(version):
             return False
 
         print(f"Downloading source from {zip_url}...")
-        update_zip_path = os.path.join(os.getcwd(), f"update_{version}.zip")
+
+        app_root_dir = os.path.dirname(os.path.abspath(__file__))
+        update_zip_path = os.path.join(app_root_dir, f"update_{version}.zip")
 
         req = urllib.request.Request(zip_url, headers={'User-Agent': 'Project-Aorte-Updater'})
         with urllib.request.urlopen(req) as r, open(update_zip_path, 'wb') as f:
@@ -110,7 +112,6 @@ def download_and_apply_update(version):
 
         print("Download verified. Preparing to update...")
 
-        app_root_dir = os.getcwd()
         extract_dir = os.path.join(app_root_dir, "update_temp")
 
         if os.path.exists(extract_dir):
@@ -125,7 +126,7 @@ def download_and_apply_update(version):
         update_source_path = os.path.join(extract_dir, extracted_folder_name)
 
         main_script = sys.argv[0]
-        restart_cmd = f"\"{sys.executable}\" \"{os.path.join(app_root_dir, main_script)}\""
+        restart_cmd = f"\"{sys.executable}\" \"{os.path.abspath(main_script)}\""
 
         if sys.platform == "win32":
             script_path = os.path.join(app_root_dir, "update.bat")
