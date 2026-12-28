@@ -1,84 +1,40 @@
 {
-  "Cave Slime": {
-    "hp": 15,
-    "attack": 3,
-    "silver_drop": [0, 1]
-  },
-  "Goblin": {
-    "hp": 30,
-    "attack": 5,
-    "silver_drop": [1, 3]
-  },
-  "Zombie": {
-    "hp": 25,
-    "attack": 7,
-    "silver_drop": [1, 2]
-  },
-  "Ghost": {
-    "hp": 25,
-    "attack": 10,
-    "silver_drop": [0, 0]
-  },
-  "Wolf": {
-    "hp": 35,
-    "attack": 8,
-    "silver_drop": [1, 4]
-  },
-  "Bandit": {
-    "hp": 70,
-    "attack": 10,
-    "silver_drop": [5, 12]
-  },
-  "Skeleton": {
-    "hp": 40,
-    "attack": 8,
-    "silver_drop": [2, 6]
-  },
+  "Cave Slime": { "hp": 15, "attack": 3, "tier": 1, "silver_drop": [0, 1] },
+  "Goblin": { "hp": 30, "attack": 5, "tier": 1, "silver_drop": [1, 3] },
+  "Zombie": { "hp": 25, "attack": 7, "tier": 1, "silver_drop": [1, 2] },
+  "Ghost": { "hp": 25, "attack": 10, "tier": 1, "silver_drop": [0, 0] },
+  "Wolf": { "hp": 35, "attack": 8, "tier": 1, "silver_drop": [1, 4] },
   "Spider": {
     "hp": 30,
     "attack": 6,
-    "drops": [
-      {"item": "Spider Silk", "chance": 35}
-    ],
+    "tier": 1,
+    "drops": [{ "item": "Spider Silk", "chance": 35 }],
     "silver_drop": [1, 4]
   },
-  "Ogre": {
-    "hp": 110,
-    "attack": 12,
-    "silver_drop": [10, 22]
-  },
-  "Dragonling": {
-    "hp": 125,
-    "attack": 20,
-    "silver_drop": [35, 55]
-  },
-  "Hydra": {
-    "hp": 200,
-    "attack": 25,
-    "silver_drop": [65, 110]
-  },
-  "Dire Wolf": {
-    "hp": 80,
-    "attack": 15,
-    "drops": [
-      {"item": "Dire Wolf Pelt", "chance": 40}
-    ],
-    "silver_drop": [15, 30]
-  },
+  "Skeleton": { "hp": 40, "attack": 8, "tier": 2, "silver_drop": [2, 6] },
   "Goblin Shaman": {
     "hp": 40,
     "attack": 10,
-    "drops": [
-      {"item": "Goblin Totem", "chance": 75}
-    ],
+    "tier": 2,
+    "drops": [{ "item": "Goblin Totem", "chance": 75 }],
     "silver_drop": [5, 12]
   },
   "Whispering Shade": {
     "hp": 30,
     "attack": 12,
-    "drops": [
-      {"item": "Shadow Fern", "chance": 15}
-    ],
+    "tier": 2,
+    "drops": [{ "item": "Shadow Fern", "chance": 15 }],
     "silver_drop": [0, 0]
-  }
+  },
+  "Bandit": { "hp": 70, "attack": 10, "tier": 2, "silver_drop": [5, 12] },
+  "Dire Wolf": {
+    "hp": 80,
+    "attack": 15,
+    "tier": 2,
+    "drops": [{ "item": "Dire Wolf Pelt", "chance": 40 }],
+    "silver_drop": [15, 30]
+  },
+  "Ogre": { "hp": 110, "attack": 12, "tier": 3, "silver_drop": [10, 22] },
+  "Dragonling": { "hp": 125, "attack": 20, "tier": 3, "silver_drop": [35, 55] },
+  "Hydra": { "hp": 200, "attack": 25, "tier": 3, "silver_drop": [65, 110] }
 }

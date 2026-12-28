@@ -327,9 +327,9 @@ def select_from_list(title, items, prompt="Select an option", add_cancel=True):
 def prompt_action(player, location):
     actions = []
     if location.items:
-        actions.append(f"Take an item")
+        actions.append("Take an item")
     if location.enemies:
-        actions.append(f"Fight an enemy")
+        actions.append("Fight an enemy")
 
     actions.extend(["Move to a new area", "View Status", "Eat an item", "View Quests", "Save Game", "Quit Game"])
     location_header = format_location(location)
@@ -366,7 +366,7 @@ def prompt_safe_action(player, city_name, city_data, sub_location_name, merchant
             options.append(trade_text)
             option_map[trade_text] = ("trade", npc_name)
         if npc_name in innkeeper_npcs:
-            rest_text = f"Rest at the inn (15 Silver)"
+            rest_text = "Rest at the inn (15 Silver)"
             options.append(rest_text)
             option_map[rest_text] = ("rest", npc_name)
 
@@ -429,6 +429,13 @@ def prompt_rare_action(player, location_name, location_data, item_available):
         return None, None
 
     return option_map.get(choice)
+
+def confirm_quit():
+    title = "Quit Game?"
+    header = "Any unsaved progress will be lost."
+    options = ["Cancel", "Quit without saving"]
+    choice = tui.menu(title, options, header_text=header, add_cancel=False)
+    return choice == "Quit without saving"
 
 
 # --- Combat Interface ---

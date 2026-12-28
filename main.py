@@ -204,6 +204,15 @@ def get_sell_price(item_name, player_wisdom, merchant_stock):
     final_price = int(base_price * supply_mod * haggling_mod)
     return max(0, final_price)
 
+def get_max_enemy_tier(player):
+    if not player:
+        return 1
+    if player.locations_visited < 5:
+        return 1
+    if player.locations_visited < 12:
+        return 2
+    return 3
+
 
 class Player:
     def __init__(self, name="Adventurer"):
@@ -222,6 +231,7 @@ class Player:
         self.has_wisdom_buff = False
         self.combat_buffs = {}
         self.quest_flags = {}
+        self.locations_visited = 0
 
     def get_combat_items(self):
         combat_items = []
@@ -303,6 +313,8 @@ class Player:
             player.current_sub_location = None
         if 'quest_flags' not in data:
             player.quest_flags = {}
+        if 'locations_visited' not in player.__dict__:
+            player.locations_visited = 0
         player.combat_buffs = {}
         return player
 
@@ -326,17 +338,45 @@ class Location:
         self.enemies = enemies
 
 
-def generate_location():
+def generate_location(player=None):
     prefixes = ["Forgotten", "Ancient", "Silent", "Haunted", "Shimmering"]
     places = ["Cavern", "Ruins", "Grove", "Shrine", "Tomb", "Valley"]
     name = f"{random.choice(prefixes)} {random.choice(places)}"
-    description = f"This {name} holds secrets lost in time. The air is thick with mystery and the scent of damp earth."
 
     items_to_add = []
     if SPAWNABLE_ITEMS:
         items_to_add = random.sample(SPAWNABLE_ITEMS, k=random.randint(1, min(3, len(SPAWNABLE_ITEMS))))
 
-    enemies_to_add = random.sample(ALL_POSSIBLE_ENEMIES, k=random.randint(0, min(2, len(ALL_POSSIBLE_ENEMIES))))
+    if player:
+        if (
+            "Lost Amulet" in player.current_quests
+            and "Ancient Amulet" not in player.inventory
+            and random.random() < 0.35
+        ):
+            name = "Ancient Ruins"
+            if "Ancient Amulet" not in items_to_add:
+                items_to_add.append("Ancient Amulet")
+        elif (
+            "Tome of Ages" in player.current_quests
+            and "Ancient Tome" not in player.inventory
+            and random.random() < 0.35
+        ):
+            name = "Silent Tomb"
+            if "Ancient Tome" not in items_to_add:
+                items_to_add.append("Ancient Tome")
+
+    description = f"This {name} holds secrets lost in time. The air is thick with mystery and the scent of damp earth."
+    max_tier = get_max_enemy_tier(player)
+    eligible_enemies = [
+        name for name, data in ENEMY_DEFINITIONS.items()
+        if data.get("tier", 1) <= max_tier
+    ]
+    enemies_to_add = []
+    if eligible_enemies:
+        enemies_to_add = random.sample(
+            eligible_enemies,
+            k=random.randint(0, min(2, len(eligible_enemies)))
+        )
 
     return Location(name, description, items_to_add, enemies_to_add)
 
@@ -782,17 +822,27 @@ def heal_player(player):
         wisdom_bonus = player.skills.get('Wisdom', 0) // 2
         total_heal = base_heal_amount + wisdom_bonus
 
-        player.hp = min(player.max_hp, player.hp + total_heal)
+        player.hp = max(0, min(player.max_hp, player.hp + total_heal))
         player.inventory.remove(item_to_eat)
 
-        if wisdom_bonus > 0:
+        if total_heal < 0:
+            heal_message = f"Ugh! You ate {item_to_eat} and lost {abs(total_heal)} HP!"
+            color = interface.Colors.BRIGHT_RED
+        elif wisdom_bonus > 0:
             heal_message = (f"You ate {item_to_eat}, restoring {base_heal_amount} HP + "
                             f"{wisdom_bonus} HP from wisdom!")
+            color = interface.Colors.BRIGHT_GREEN
         else:
             heal_message = f"You ate {item_to_eat} and restored {total_heal} HP!"
+            color = interface.Colors.BRIGHT_GREEN
 
-        interface.display_message(heal_message, interface.Colors.BRIGHT_GREEN, wait_for_key=True)
+        interface.display_message(heal_message, color, wait_for_key=True)
 
+        if player.hp <= 0:
+            interface.display_header("!!! You have fallen !!!")
+            interface.display_message("This is Game Over...",
+                                      interface.Colors.BRIGHT_RED, wait_for_key=True)
+            sys.exit()
 
 def handle_shop(player, merchant_name):
     merchant = MERCHANT_DATA[merchant_name]
@@ -874,7 +924,7 @@ def handle_shop(player, merchant_name):
 
 def handle_inn(player, innkeeper_name):
     cost = 15
-    title = f"The Rusty Flagon Inn"
+    title = "The Rusty Flagon Inn"
     header = f"A room for the night costs {cost} Silver. It will fully restore your health."
     options = [f"Rest for the night ({cost}S)", "Leave"]
     choice = interface.tui.menu(title, options, header_text=header)
@@ -892,9 +942,10 @@ def handle_inn(player, innkeeper_name):
 
 
 def wilderness_sequence(player):
-    location = generate_location()
+    location = generate_location(player)
     player.location = location.name
     player.current_sub_location = None
+    player.locations_visited += 1
 
     check_and_complete_quests(player)
 
@@ -906,8 +957,10 @@ def wilderness_sequence(player):
         action = interface.prompt_action(player, location)
 
         if not action or action == "Quit Game":
-            interface.display_header("Farewell, Adventurer!")
-            sys.exit()
+            if interface.confirm_quit():
+                interface.display_header("Farewell, Adventurer!")
+                sys.exit()
+            continue
 
         if action == "Take an item":
             item_name = location.items.pop(random.randrange(len(location.items)))
@@ -956,7 +1009,7 @@ def safe_zone_sequence(player, city_name):
     for merchant_name in MERCHANT_NPCS:
         if merchant_name in NPCS:
              refresh_merchant_stock(merchant_name)
-    interface.display_message(f"You hear the merchants in the Market Square setting out new wares.",
+    interface.display_message("You hear the merchants in the Market Square setting out new wares.",
                               wait_for_key=False)
     time.sleep(2)
 
@@ -973,8 +1026,10 @@ def safe_zone_sequence(player, city_name):
         )
 
         if action is None:
-            interface.display_header("Farewell, Adventurer!")
-            sys.exit()
+            if interface.confirm_quit():
+                interface.display_header("Farewell, Adventurer!")
+                sys.exit()
+            continue
 
         if action == "talk":
             npc_data = NPCS.get(target, {"dialogue": ["..."]})
@@ -1029,8 +1084,10 @@ def rare_location_sequence(player, location_name):
         action, target = interface.prompt_rare_action(player, location_name, location_data, item_available)
 
         if action is None:
-            interface.display_header("Farewell, Adventurer!")
-            sys.exit()
+            if interface.confirm_quit():
+                interface.display_header("Farewell, Adventurer!")
+                sys.exit()
+            continue
 
         if action == "talk":
             npc_data = NPCS.get(target, {"dialogue": ["..."]})
@@ -1045,7 +1102,7 @@ def rare_location_sequence(player, location_name):
             item_available = False
 
         elif action == "leave":
-            interface.display_message(f"You thank the wanderer and continue on your journey.", wait_for_key=True)
+            interface.display_message("You thank the wanderer and continue on your journey.", wait_for_key=True)
             return
 
 
