@@ -1,11 +1,12 @@
 # Game Interface
 # Connects the game logic (main.py) with the TUI library (tui.py).
 
-import libraries.tui as tui
-from libraries.tui import Colors
-import textwrap
-import shutil
 import re
+import shutil
+import textwrap
+
+from libraries import tui
+from libraries.tui import Colors
 
 ANSI_ESCAPE = re.compile(r'\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])')
 
@@ -147,7 +148,7 @@ def format_sub_location(city_name, sub_location_name, sub_location_data, quest_s
         lines.append(f"{Colors.CYAN}┃ {padded_header} {Colors.CYAN}┃{Colors.ENDC}")
 
         for npc in sub_location_data['npcs']:
-            status, quest_name = quest_statuses.get(npc, ("talk", None))
+            status, _quest_name = quest_statuses.get(npc, ("talk", None))
             if status == "complete":
                 prefix = f"{Colors.BRIGHT_YELLOW}[!] {Colors.ENDC}"
             elif status == "available":
@@ -247,11 +248,24 @@ def display_status(player):
         line_padded = pad_string(f"  {line}", WIDTH - 2, 'left')
         print(f"{Colors.BRIGHT_MAGENTA}║{Colors.WHITE}{line_padded}{Colors.BRIGHT_MAGENTA}║{Colors.ENDC}")
 
+    print(f"{Colors.BOLD}{Colors.BRIGHT_MAGENTA}╚{'═' * (WIDTH - 2)}╝{Colors.ENDC}")
+    display_message("", wait_for_key=True)
+
+
+def display_quests(player):
+    tui.clear_screen()
+    WIDTH = get_dynamic_width()
+
+    print(f"{Colors.BOLD}{Colors.BRIGHT_MAGENTA}╔{'═' * (WIDTH - 2)}╗{Colors.ENDC}")
+    title_padded = pad_string("QUEST LOG", WIDTH - 2, 'center')
+    print(
+        f"{Colors.BOLD}{Colors.BRIGHT_MAGENTA}║{Colors.BRIGHT_YELLOW}{title_padded}"
+        f"{Colors.BRIGHT_MAGENTA}║{Colors.ENDC}")
     print(f"{Colors.BOLD}{Colors.BRIGHT_MAGENTA}╠{'═' * (WIDTH - 2)}╣{Colors.ENDC}")
 
-    # Quests
-    quest_title = pad_string(" [ ACTIVE QUESTS ]", WIDTH - 2, 'left')
-    print(f"{Colors.BRIGHT_MAGENTA}║{Colors.BRIGHT_YELLOW}{quest_title}{Colors.BRIGHT_MAGENTA}║{Colors.ENDC}")
+    # Active Quests
+    active_title = pad_string(" [ ACTIVE QUESTS ]", WIDTH - 2, 'left')
+    print(f"{Colors.BRIGHT_MAGENTA}║{Colors.BRIGHT_YELLOW}{active_title}{Colors.BRIGHT_MAGENTA}║{Colors.ENDC}")
 
     if player.current_quests:
         for quest_name, quest_def in player.get_current_quest_details():
@@ -260,12 +274,26 @@ def display_status(player):
             if quest_def.get('turn_in_npc'):
                 desc += f" (Return to {quest_def.get('turn_in_npc')})"
 
-            q_str = f" {quest_name}: {desc} {progress}"
+            q_str = f"{quest_name}: {desc}{progress}"
             q_wrapped = textwrap.wrap(q_str, width=WIDTH - 6)
             for i, line in enumerate(q_wrapped):
                 bullet = "•" if i == 0 else " "
                 q_line_pad = pad_string(f" {bullet} {line}", WIDTH - 2, 'left')
                 print(f"{Colors.BRIGHT_MAGENTA}║{Colors.WHITE}{q_line_pad}{Colors.BRIGHT_MAGENTA}║{Colors.ENDC}")
+    else:
+        none_pad = pad_string("   None", WIDTH - 2, 'left')
+        print(f"{Colors.BRIGHT_MAGENTA}║{Colors.WHITE}{none_pad}{Colors.BRIGHT_MAGENTA}║{Colors.ENDC}")
+
+    print(f"{Colors.BOLD}{Colors.BRIGHT_MAGENTA}╠{'═' * (WIDTH - 2)}╣{Colors.ENDC}")
+
+    # Completed Quests
+    completed_title = pad_string(" [ COMPLETED QUESTS ]", WIDTH - 2, 'left')
+    print(f"{Colors.BRIGHT_MAGENTA}║{Colors.BRIGHT_GREEN}{completed_title}{Colors.BRIGHT_MAGENTA}║{Colors.ENDC}")
+
+    if player.completed_quests:
+        for quest_name in player.completed_quests:
+            q_line_pad = pad_string(f" ✓ {quest_name}", WIDTH - 2, 'left')
+            print(f"{Colors.BRIGHT_MAGENTA}║{Colors.WHITE}{q_line_pad}{Colors.BRIGHT_MAGENTA}║{Colors.ENDC}")
     else:
         none_pad = pad_string("   None", WIDTH - 2, 'left')
         print(f"{Colors.BRIGHT_MAGENTA}║{Colors.WHITE}{none_pad}{Colors.BRIGHT_MAGENTA}║{Colors.ENDC}")
@@ -349,7 +377,7 @@ def prompt_safe_action(player, city_name, city_data, sub_location_name, merchant
 
     # NPC-specific actions
     for npc_name in sub_location.get("npcs", []):
-        status, quest_name = quest_statuses.get(npc_name, ("talk", None))
+        status, _quest_name = quest_statuses.get(npc_name, ("talk", None))
         if status == "complete":
             option_text = f"[!] Complete Quest with {npc_name}"
             option_map[option_text] = ("complete_quest", npc_name)
@@ -395,7 +423,7 @@ def prompt_safe_action(player, city_name, city_data, sub_location_name, merchant
     if choice is None:
         return None, None
 
-    return option_map.get(choice)
+    return option_map.get(choice, (None, None))
 
 
 def prompt_rare_action(player, location_name, location_data, item_available):
@@ -428,7 +456,7 @@ def prompt_rare_action(player, location_name, location_data, item_available):
     if choice is None:
         return None, None
 
-    return option_map.get(choice)
+    return option_map.get(choice, (None, None))
 
 def confirm_quit():
     title = "Quit Game?"
@@ -448,8 +476,10 @@ def render_combat_ui(player, enemy, log, actions, selected_action_index):
 
     buffer = [
         f"{Colors.BOLD}{Colors.BRIGHT_RED}╔{'═' * (WIDTH - 2)}╗{Colors.ENDC}",
-        f"{Colors.BOLD}{Colors.BRIGHT_RED}║{Colors.WHITE}"
-        f"{pad_string('⚔️  COMBAT INITIATED ⚔️', WIDTH - 2, 'center')}{Colors.BRIGHT_RED}║{Colors.ENDC}",
+        (
+            f"{Colors.BOLD}{Colors.BRIGHT_RED}║{Colors.WHITE}"
+            f"{pad_string('⚔️  COMBAT INITIATED ⚔️', WIDTH - 2, 'center')}{Colors.BRIGHT_RED}║{Colors.ENDC}"
+        ),
         f"{Colors.BOLD}{Colors.BRIGHT_RED}╠{'═' * (WIDTH - 2)}╣{Colors.ENDC}"
     ]
 

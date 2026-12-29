@@ -2,9 +2,9 @@
 # Handles low-level console drawing and input.
 
 import os
+import subprocess
 import sys
 import time
-import subprocess
 
 # The TUI now attempts to automatically detect the terminal theme.
 # It checks OS-level settings first, then falls back to environment variables.
@@ -91,8 +91,8 @@ def _detect_terminal_theme():
 
 # Platform-specific key capture
 try:
-    import tty
     import termios
+    import tty
 
     _original_termios = None
 
@@ -106,7 +106,7 @@ try:
         if _original_termios:
             termios.tcsetattr(sys.stdin, termios.TCSADRAIN, _original_termios)
 
-    def get_key():
+    def get_key(): # type: ignore[reportRedeclaration]
         """Gets a single key press from the user (Unix)."""
         fd = sys.stdin.fileno()
         old_settings = termios.tcgetattr(fd)
@@ -131,11 +131,9 @@ except ImportError:
 
     def init_tui():
         """Placeholder for Windows."""
-        pass
 
     def cleanup_tui():
         """Placeholder for Windows."""
-        pass
 
     def get_key():
         """Gets a single key press from the user (Windows)."""

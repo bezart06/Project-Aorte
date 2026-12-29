@@ -1,23 +1,23 @@
 # ver.0.3.1
 
+import json
+import math
+import os
 import random
 import sys
-import json
-import os
-import interface
 import time
+
+import interface
 import updater
-import math
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 def handle_updates():
     latest_version = updater.check_for_updates()
-    if latest_version:
-        if interface.prompt_update(updater.CURRENT_VERSION, latest_version):
-            interface.display_message("Downloading update... The application will restart.", wait_for_key=False)
-            updater.download_and_apply_update(latest_version)
-            interface.display_message("Update failed. Please try again later.", wait_for_key=True)
+    if latest_version and interface.prompt_update(updater.CURRENT_VERSION, latest_version):
+        interface.display_message("Downloading update... The application will restart.", wait_for_key=False)
+        updater.download_and_apply_update(latest_version)
+        interface.display_message("Update failed. Please try again later.", wait_for_key=True)
 
 
 def load_game_data(filename):
@@ -98,36 +98,50 @@ NPCS = {
     },
     "Traveling Merchant": {
         "dialogue": [
-            "Looking for rare goods? You've come to the right person! "
-            "My wares are the finest this side of the mountains.",
-            "I just came from the northern peaks. "
-            "It's colder than a goblin's heart up there, but the gems are worth the trip.",
-            "A word of advice: never trust a goblin, especially one that's smiling. "
-            "Usually means they've already picked your pocket."
+            (
+                "Looking for rare goods? You've come to the right person! "
+                "My wares are the finest this side of the mountains."
+            ),
+            (
+                "I just came from the northern peaks. "
+                "It's colder than a goblin's heart up there, but the gems are worth the trip."
+            ),
+            (
+                "A word of advice: never trust a goblin, especially one that's smiling. "
+                "Usually means they've already picked your pocket."
+            )
         ]
     },
     "Local Blacksmith": {
         "dialogue": [
             "A sturdy blade is an adventurer's best friend. Take good care of yours, and it'll take care of you.",
-            "I could forge you a legendary sword... if you brought me legendary materials, that is. "
-            "Find me a dragon's heart, and we'll talk.",
+            (
+                "I could forge you a legendary sword... if you brought me legendary materials, that is. "
+                "Find me a dragon's heart, and we'll talk."
+            ),
             "This hammer has shaped more steel than you've seen in your life. It's an extension of my arm."
         ]
     },
     "Innkeeper": {
         "dialogue": [
             "Welcome to the Rusty Flagon! Best stew in the whole region, and the ale's not bad either.",
-            "A group of adventurers passed through a few days ago, talking about some 'Tome of Ages'. "
-            "Sounded important.",
-            "Pull up a chair by the fire. You look like you've got a story or two to tell. "
-            "Or you can listen to a few of mine, for the price of a drink."
+            (
+                "A group of adventurers passed through a few days ago, talking about some 'Tome of Ages'. "
+                "Sounded important."
+            ),
+            (
+                "Pull up a chair by the fire. You look like you've got a story or two to tell. "
+                "Or you can listen to a few of mine, for the price of a drink."
+            )
         ]
     },
     "Old Wanderer": {
         "dialogue": [
             "Ah, another traveler. Sit, warm yourself. The road is long, and the night is full of dangers.",
-            "I've walked these lands for more years than I can count. Seen empires rise and fall to dust. "
-            "This campfire is my only constant companion.",
+            (
+                "I've walked these lands for more years than I can count. Seen empires rise and fall to dust. "
+                "This campfire is my only constant companion."
+            ),
             "Wisdom isn't found in books, but in the soles of your feet. Remember that."
         ]
     }
@@ -139,7 +153,6 @@ INNKEEPER_NPCS = ["Innkeeper"]
 
 def initialize_merchants():
     """Sets up the initial state for all merchants in the game."""
-    global MERCHANT_DATA
     for merchant_name in MERCHANT_NPCS:
         MERCHANT_DATA[merchant_name] = {
             "silver": 500,  # Starting capital
@@ -184,7 +197,7 @@ def get_buy_price(item_name, player_wisdom, merchant_stock):
     # Haggling modifier: Price decreases with wisdom (max 25% discount)
     haggling_mod = 1.0 - min(0.25, (player_wisdom * 0.015))
 
-    final_price = int(math.ceil(base_price * demand_mod * haggling_mod))
+    final_price = math.ceil(base_price * demand_mod * haggling_mod)
     return max(1, final_price)
 
 
@@ -406,6 +419,7 @@ def combat(player, enemy_name):
 
     try:
         while player.hp > 0 and enemy.hp > 0:
+            action = None
             action_chosen = False
             while not action_chosen:
                 interface.render_combat_ui(player, enemy, combat_log, actions, selected_action_index)
@@ -540,10 +554,7 @@ def is_quest_eligible(player, quest_name):
     quest_def = QUEST_DEFINITIONS.get(quest_name, {})
     prereq = quest_def.get('prerequisite_quest')
 
-    if prereq and prereq not in player.completed_quests:
-        return False
-
-    return True
+    return not (prereq and prereq not in player.completed_quests)
 
 
 def check_quest_completion_status(player, quest_name):
@@ -583,10 +594,9 @@ def get_npc_quest_statuses(player, npc_list):
         quest_def = QUEST_DEFINITIONS[quest_name]
         turn_in_npc = quest_def.get('turn_in_npc')
 
-        if turn_in_npc and turn_in_npc in npc_list:
-            if check_quest_completion_status(player, quest_name):
-                statuses[turn_in_npc] = ("complete", quest_name)
-                continue
+        if turn_in_npc and turn_in_npc in npc_list and check_quest_completion_status(player, quest_name):
+            statuses[turn_in_npc] = ("complete", quest_name)
+            continue
 
     # Second pass: Check for new available quests
     for npc_name in npc_list:
@@ -595,10 +605,9 @@ def get_npc_quest_statuses(player, npc_list):
 
         statuses[npc_name] = ("talk", None) # Default
         for quest_name, quest_def in QUEST_DEFINITIONS.items():
-            if quest_def.get('giver_npc') == npc_name:
-                if is_quest_eligible(player, quest_name):
-                    statuses[npc_name] = ("available", quest_name)
-                    break
+            if quest_def.get('giver_npc') == npc_name and is_quest_eligible(player, quest_name):
+                statuses[npc_name] = ("available", quest_name)
+                break
 
     return statuses
 
@@ -679,9 +688,8 @@ def handle_quest_turn_in(player, npc_name):
         for _ in range(quest_def['target_count']):
             if quest_def['target_item'] in player.inventory:
                 player.inventory.remove(quest_def['target_item'])
-    elif q_type == "delivery":
-        if quest_def['delivery_item'] in player.inventory:
-            player.inventory.remove(quest_def['delivery_item'])
+    elif q_type == "delivery" and quest_def['delivery_item'] in player.inventory:
+        player.inventory.remove(quest_def['delivery_item'])
 
     interface.display_message("", wait_for_key=True)
 
@@ -771,7 +779,7 @@ def save_game(player):
             json.dump(save_data, f, indent=2)
         interface.display_message(f"Game saved to {full_filename}", interface.Colors.BRIGHT_GREEN,
                                   wait_for_key=True)
-    except IOError:
+    except OSError:
         interface.display_message(f"Error saving game to {full_filename}", interface.Colors.BRIGHT_RED,
                                   wait_for_key=True)
 
@@ -802,7 +810,7 @@ def load_game():
             else:
                 return Player.from_dict(data)
 
-        except (IOError, json.JSONDecodeError):
+        except (OSError, json.JSONDecodeError):
             interface.display_message(f"Error loading save file {choice}.", interface.Colors.BRIGHT_RED,
                                       wait_for_key=True)
     return None
@@ -864,7 +872,7 @@ def handle_shop(player, merchant_name):
                 continue
 
             buy_options = []
-            for item_name in sorted(list(set(merchant['stock']))):
+            for item_name in sorted(set(merchant['stock'])):
                 price = get_buy_price(item_name, player_wisdom, merchant['stock'])
                 count = merchant['stock'].count(item_name)
                 buy_options.append(f"{item_name} x{count} ({price}S each)")
@@ -892,7 +900,7 @@ def handle_shop(player, merchant_name):
                 continue
 
             sell_options = []
-            for item_name in sorted(list(set(sellable_items))):
+            for item_name in sorted(set(sellable_items)):
                 price = get_sell_price(item_name, player_wisdom, merchant['stock'])
                 count = sellable_items.count(item_name)
                 sell_options.append(f"{item_name} x{count} ({price}S each)")
@@ -995,7 +1003,7 @@ def wilderness_sequence(player):
             heal_player(player)
 
         elif action == "View Quests":
-            interface.display_status(player)
+            interface.display_quests(player)
 
         elif action == "Save Game":
             save_game(player)
@@ -1033,7 +1041,7 @@ def safe_zone_sequence(player, city_name):
                 sys.exit()
             continue
 
-        if action == "talk":
+        if action == "talk" and target:
             npc_data = NPCS.get(target, {"dialogue": ["..."]})
             dialogue = random.choice(npc_data["dialogue"])
             interface.display_message(f"[{target}] says: \"{dialogue}\"", wait_for_key=True)
@@ -1065,7 +1073,7 @@ def safe_zone_sequence(player, city_name):
         elif action == "eat_an_item":
             heal_player(player)
         elif action == "view_quests":
-            interface.display_status(player)
+            interface.display_quests(player)
         elif action == "save_game":
             save_game(player)
         elif action == "leave":
@@ -1091,7 +1099,7 @@ def rare_location_sequence(player, location_name):
                 sys.exit()
             continue
 
-        if action == "talk":
+        if action == "talk" and target:
             npc_data = NPCS.get(target, {"dialogue": ["..."]})
             dialogue = random.choice(npc_data["dialogue"])
             interface.display_message(f"[{target}] says: \"{dialogue}\"", wait_for_key=True)
