@@ -11,7 +11,7 @@ import zipfile
 GITHUB_REPO = "bezart06/Project-Aorte"
 
 API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases"
-CURRENT_VERSION = "ver.0.3.1"
+CURRENT_VERSION = "ver.0.3.2"
 USER_AGENT = "Project-Aorte-Updater"
 
 
